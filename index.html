@@ -185,7 +185,7 @@ dialog textarea{width:100%;background:var(--card);border:1px solid var(--line);b
       <select id="fType" aria-label="Type"><option value="todos">All types</option><option value="addon">Addons</option><option value="addonpack">Addonpacks</option></select>
       <select id="fOrg" aria-label="Origin"><option value="todos">Studio and partners</option><option value="studio">From the studio</option><option value="parceiro">Partners</option></select>
       <select id="fTag" aria-label="Tags"></select>
-      <select id="fSort" aria-label="Order"><option value="new">Newest</option><option value="az">A–Z order</option><option value="likes">Most liked</option></select>
+      <select id="fSort" aria-label="Order"><option value="new">Newest</option><option value="az">A–Z order</option><option value="likes">Most liked</option><option value="dl">Most downloaded</option></select>
     </div>
     <div class="grid" id="grid" data-d></div>
     <div class="pg" id="pg" data-d></div>
@@ -195,7 +195,8 @@ dialog textarea{width:100%;background:var(--card);border:1px solid var(--line);b
 <section id="dash" class="wrap" hidden>
   <h2 class="t">Creator dashboard</h2>
   <p class="sub" id="dWho" data-d></p>
-  <button class="btn" id="newBtn">Add addon</button> <button class="btn ghost" id="statBtn" type="button">Stats</button>
+  <button class="btn" id="newBtn">Add addon</button> <button class="btn ghost" id="statBtn" type="button">Stats</button> <button class="btn ghost" id="repubBtn" type="button" hidden>Update all pages</button>
+  <p class="note" id="repubMsg" data-d></p>
   <div class="opts" id="dScope" data-d hidden></div>
   <div class="warn" id="dAlert" data-d hidden role="button"></div>
   <div class="stats" id="stats" data-d></div>
@@ -434,6 +435,8 @@ const PT = {
   "This addon has no download link or file. Edit it first.":"Este addon não tem link nem arquivo de download. Edite antes.",
   "My addons":"Meus addons","Other creators":"Outros criadores","{0} in review":"{0} em análise","Author credit (for partner addons)":"Crédito do autor (para addons de parceiros)",
   "Partner name":"Nome do parceiro","Leave empty to credit yourself.":"Deixe vazio para creditar você mesmo.","Profile cover":"Capa do perfil","Remove cover":"Remover capa",
+  "Most downloaded":"Mais baixados","Total downloads":"Total de downloads","Update all pages":"Atualizar todas as páginas","Update {0} published pages?":"Atualizar {0} páginas publicadas?",
+  "Updating {0}/{1}...":"Atualizando {0}/{1}...","Done. {0} updated.":"Pronto. {0} atualizadas.","Could not update: {0}":"Não foi possível atualizar: {0}",
   "Featured":"Destaques","Most liked":"Mais curtidos","Favorite":"Favorito","Help (FAQ)":"Ajuda (FAQ)","My favorites":"Meus favoritos","Creators you follow":"Criadores que você segue","New from creators you follow":"Novidades de quem você segue",
   "Follow":"Seguir","Following":"Seguindo","No badge":"Sem selo","Verified":"Verificado","Save badge":"Salvar selo","✔ Verified":"✔ Verificado","Stats":"Estatísticas",
   "Changelog (optional)":"Histórico de mudanças (opcional)","Add update":"Adicionar atualização","Version (e.g. 1.1)":"Versão (ex.: 1.1)","What changed?":"O que mudou?",
@@ -539,7 +542,7 @@ async function initBackend() {
   const rows = s => s.docs.map(d => ({...d.data(), id: d.id}));
   const check = async () => { try { adminOk = !!user && (await F.getDoc(F.doc(db, "admins", user.uid))).exists(); } catch (e) { adminOk = false; }
     try { if (user) { const pr = F.doc(db, "users", user.uid); if (!(await F.getDoc(pr)).exists()) await F.setDoc(pr, {name: nameOf(user)}); } } catch (e) {} };
-  await new Promise(r => A.onAuthStateChanged(auth, async u => { user = u; await check(); r(); }));
+  await new Promise(r => A.onAuthStateChanged(auth, async u => { user = u && !u.isAnonymous ? u : null; await check(); r(); }));
   B = {
     list: async () => rows(await F.getDocs(F.query(col, F.where("status", "==", "live")))),
     mine: async () => rows(await F.getDocs(adminOk ? col : F.query(col, F.where("authorUid", "==", user.uid)))),
@@ -587,7 +590,7 @@ $("#q").oninput = () => { page = 1; go("home"); renderHome(); };
 function filtered() {
   const q = $("#q").value.trim().toLowerCase(), t = $("#fType").value, o = $("#fOrg").value, s = $("#fSort").value, tg = $("#fTag").value;
   return live.filter(i => (t === "todos" || i.type === t) && (tg === "todas" || (i.tags || []).includes(tg)) && (o === "todos" || (o === "studio") === !!i.studio) && (i.name + " " + who(i) + " " + (i.tags || []).join(" ")).toLowerCase().includes(q))
-    .sort((x, y) => s === "az" ? x.name.localeCompare(y.name) : s === "likes" ? (y.likes || 0) - (x.likes || 0) : (y.created || 0) - (x.created || 0));
+    .sort((x, y) => s === "az" ? x.name.localeCompare(y.name) : s === "likes" ? (y.likes || 0) - (x.likes || 0) : s === "dl" ? (y.downloads || 0) - (x.downloads || 0) : (y.created || 0) - (x.created || 0));
 }
 const card = i => `
     <article class="card" tabindex="0" data-v="${esc(i.id)}" style="border-bottom-color:${hex(i.accent)}">
@@ -714,7 +717,7 @@ async function pageMain(CFG, ID, AUID, NAME) {  // roda em cada página do addon
   const app = initializeApp(CFG), db = F.getFirestore(app), auth = A.initializeAuth(app, {persistence: [A.indexedDBLocalPersistence, A.browserLocalPersistence]});
   const $ = s => document.querySelector(s), mk = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
   const UP = "../../../index.html", D = (...p) => F.doc(db, ...p), C = (...p) => F.collection(db, ...p);
-  let me = null, admin = false, liked = false, count = 0, prefs = {favs: [], follows: []}, badges = {};
+  let me = null, admin = false, liked = false, count = 0, prefs = {favs: [], follows: []}, badges = {}, downloads = 0;
   const need = () => { if (me) return true; location.href = UP + "#login"; return false; };
   const bdg = u => badges[u] ? mk("span", "bd " + badges[u], badges[u] === "studio" ? "★ Studio" : "✔ Verified") : null;
   const paint = () => {
@@ -783,13 +786,24 @@ async function pageMain(CFG, ID, AUID, NAME) {  // roda em cada página do addon
     f.append(t, bt);
   }
   A.onAuthStateChanged(auth, async u => {
-    me = u; admin = false; liked = false; prefs = {favs: [], follows: []};
-    if (u) {
-      try { liked = (await F.getDoc(D("addons", ID, "likes", u.uid))).exists(); } catch (e) {}
-      try { admin = (await F.getDoc(D("admins", u.uid))).exists(); } catch (e) {}
-      try { const p = await F.getDoc(D("prefs", u.uid)); if (p.exists()) prefs = {favs: p.data().favs || [], follows: p.data().follows || []}; } catch (e) {}
+    me = u && !u.isAnonymous ? u : null; admin = false; liked = false; prefs = {favs: [], follows: []};  // visitante anônimo (só conta download) não é "logado"
+    if (me) {
+      try { liked = (await F.getDoc(D("addons", ID, "likes", me.uid))).exists(); } catch (e) {}
+      try { admin = (await F.getDoc(D("admins", me.uid))).exists(); } catch (e) {}
+      try { const p = await F.getDoc(D("prefs", me.uid)); if (p.exists()) prefs = {favs: p.data().favs || [], follows: p.data().follows || []}; } catch (e) {}
     }
     paint(); form(); loadComments();
+  });
+  const paintDl = () => { const d = $("#dlc"); if (d) d.textContent = "⬇ " + downloads.toLocaleString("en-US") + " downloads"; };
+  (async () => { try { downloads = (await F.getDoc(D("addons", ID))).data()?.downloads || 0; } catch (e) {} paintDl(); })();
+  const dlBtn = $("#dlbtn");
+  if (dlBtn) dlBtn.addEventListener("click", async () => {  // conta 1 por aparelho (visitante anônimo) em cada addon
+    if (localStorage.getItem("dl_" + ID)) return;
+    try {
+      const u = auth.currentUser || (await A.signInAnonymously(auth)).user, bt = F.writeBatch(db);
+      bt.set(D("addons", ID, "dl", u.uid), {t: Date.now()}); bt.update(D("addons", ID), {downloads: F.increment(1)});
+      await bt.commit(); localStorage.setItem("dl_" + ID, "1"); downloads++; paintDl();
+    } catch (e) {}
   });
   loadLikes();
 }
@@ -815,7 +829,7 @@ const pageHtml = (i, o) => {
 <header><a href="${up}">← ${esc(CONFIG.studio)}</a></header>
 <main class="${i.layout === "poster" ? "poster" : ""}"><div class="top">${o.cover ? `<img class="cv" src="${esc(o.cover)}" alt="">` : ""}<div class="tt"><h1>${esc(i.name)}</h1>
 <p class="by">by ${by}<span class="pill">${typeLabel(i.type)}</span></p><div>${chips}</div></div></div>
-<div class="acts"><a class="btn" href="${esc(o.dl)}" rel="noopener noreferrer"${o.dlFile ? " download" : ""}>Download</a><button class="lk" id="like" type="button"><span class="h">♥</span> <span id="lc">0</span></button><button class="lk fv" id="fav" type="button">☆ Save</button>${okLink("youtube", i.yt) ? `<a class="btn ghost" href="${esc(i.yt)}" rel="noopener noreferrer">YouTube</a>` : ""}${okLink("discord", i.dc) ? `<a class="btn dc" href="${esc(i.dc)}" rel="noopener noreferrer">Discord</a>` : ""}<button class="mini" id="rep" type="button">Report</button></div>
+<div class="acts"><a class="btn" id="dlbtn" href="${esc(o.dl)}" rel="noopener noreferrer"${o.dlFile ? " download" : " target=\"_blank\""}>Download</a><span class="muted" id="dlc"></span><button class="lk" id="like" type="button"><span class="h">♥</span> <span id="lc">0</span></button><button class="lk fv" id="fav" type="button">☆ Save</button>${okLink("youtube", i.yt) ? `<a class="btn ghost" href="${esc(i.yt)}" rel="noopener noreferrer">YouTube</a>` : ""}${okLink("discord", i.dc) ? `<a class="btn dc" href="${esc(i.dc)}" rel="noopener noreferrer">Discord</a>` : ""}<button class="mini" id="rep" type="button">Report</button></div>
 <details><summary>How to install</summary><ol><li>Download the file.</li><li>Open it with Minecraft (tap the file and choose Minecraft). It imports by itself.</li><li>Create or edit a world, open Add-ons and turn the packs on.</li><li>If something does not work, turn on the Experimental toggles listed on this page.</li></ol><p class="muted">On iPhone, open the file from the Files app and choose “Open in Minecraft”. If the download opens another page first, wait a few seconds and press its download button.</p></details>
 ${o.shots.length ? `<div class="gal">${o.shots.map(x => `<a href="${esc(x)}"><img src="${esc(x)}" alt=""></a>`).join("")}</div>` : ""}
 <div class="d">${o.desc}</div>${log}
@@ -872,7 +886,7 @@ function renderDash() {
   const adm = isAdmin(), mineOf = x => x.authorUid === user.uid;
   const base = adm ? mine.filter(x => dscope === "mine" ? mineOf(x) : !mineOf(x)) : mine;
   const c = s => base.filter(x => s === "todos" || x.status === s).length;
-  $("#dScope").hidden = !adm;
+  $("#dScope").hidden = !adm; $("#repubBtn").hidden = !adm || demo;
   const dn = c("denied"); $("#dAlert").hidden = adm || !dn; if (!adm && dn) $("#dAlert").textContent = tr("{0} addon(s) need changes. Tap to see.", dn);
   if (adm) { const o = mine.filter(x => !mineOf(x)), pn = o.filter(x => x.status === "pending").length; $("#dScope").innerHTML = `<button type="button" class="${dscope === "mine" ? "on" : ""}" data-sc="mine">${tr("My addons")} (${mine.length - o.length})</button><button type="button" class="${dscope === "others" ? "on" : ""}" data-sc="others">${tr("Other creators")} (${o.length})${pn ? " · " + tr("{0} in review", pn) : ""}</button><button type="button" class="${dscope === "reports" ? "on" : ""}" data-sc="reports">${tr("Reports")} (${reportsList.length})</button>`; }
   const rep = adm && dscope === "reports"; $("#stats").hidden = $("#dTabs").hidden = rep; $("#dStats").hidden = rep || !showStats;
@@ -900,9 +914,18 @@ function renderReports() {
 }
 async function renderStats(list) {
   const lv = list.filter(x => x.status === "live"), cm = await Promise.all(lv.map(x => B.counts(x.id).catch(() => 0)));
-  $("#dStats").innerHTML = `<div class="stats"><div class="stat"><span>${tr("Total likes")}</span><b>${lv.reduce((t, x) => t + (x.likes || 0), 0)}</b></div><div class="stat"><span>${tr("Total comments")}</span><b>${cm.reduce((t, n) => t + n, 0)}</b></div></div>` + (lv.length ? lv.map((x, k) => `<div class="item"><div class="info"><b>${esc(x.name)}</b><br><small>${tr("Created")}: ${new Date(x.created || 0).toLocaleDateString()}</small></div><span>♥ ${x.likes || 0}</span><span>💬 ${cm[k]}</span></div>`).join("") : `<div class="empty">${tr("No live addons yet.")}</div>`);
+  $("#dStats").innerHTML = `<div class="stats"><div class="stat"><span>${tr("Total likes")}</span><b>${lv.reduce((t, x) => t + (x.likes || 0), 0)}</b></div><div class="stat"><span>${tr("Total comments")}</span><b>${cm.reduce((t, n) => t + n, 0)}</b></div><div class="stat"><span>${tr("Total downloads")}</span><b>${lv.reduce((t, x) => t + (x.downloads || 0), 0)}</b></div></div>` + (lv.length ? lv.map((x, k) => `<div class="item"><div class="info"><b>${esc(x.name)}</b><br><small>${tr("Created")}: ${new Date(x.created || 0).toLocaleDateString()}</small></div><span>⬇ ${x.downloads || 0}</span><span>♥ ${x.likes || 0}</span><span>💬 ${cm[k]}</span></div>`).join("") : `<div class="empty">${tr("No live addons yet.")}</div>`);
 }
 $("#statBtn").onclick = () => { showStats = !showStats; renderDash(); };
+$("#repubBtn").onclick = async () => {
+  const lv = mine.filter(x => x.status === "live" && okPath(x.path)), m = $("#repubMsg"), bad = [];
+  if (!lv.length || !confirm(tr("Update {0} published pages?", lv.length))) return;
+  for (let k = 0; k < lv.length; k++) {
+    m.textContent = tr("Updating {0}/{1}...", k + 1, lv.length);
+    try { const x = await publish(lv[k]); await B.status(lv[k].id, "live", {path: x.path, filePath: x.filePath, ...(x.file ? {file: x.file} : {})}); } catch (e) { bad.push(lv[k].name); }
+  }
+  m.textContent = bad.length ? tr("Could not update: {0}", bad.join(", ")) : tr("Done. {0} updated.", lv.length); await openDash();
+};
 $("#dAlert").onclick = () => { dtab = "denied"; renderDash(); };
 $("#dScope").onclick = e => { const k = e.target.dataset.sc; if (k) { dscope = k; dtab = k === "others" ? "pending" : "todos"; renderDash(); } };
 $("#dTabs").onclick = e => { if (e.target.dataset.dt) { dtab = e.target.dataset.dt; renderDash(); } };
