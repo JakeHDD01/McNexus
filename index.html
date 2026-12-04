@@ -499,6 +499,7 @@ function clean(html) {  // deixa só formatação segura na descrição
 const tagsHtml = i => (i.tags || []).filter(t => TAGS.includes(t)).map(t => `<span class="tg">${esc(t)}</span>`).join("");
 const typeLabel = x => x === "addonpack" ? "Addonpack" : "Addon";
 const badgeHtml = u => badges[u] ? `<span class="bd ${badges[u]}">${tr(badges[u] === "studio" ? "★ Studio" : "✔ Verified")}</span>` : "";
+const when = i => i.pub || i.created || 0;  // data da última aprovação (repostar sobe para o topo)
 const who = i => i.credit || i.authorName || CONFIG.studio;  // quem aparece como autor (crédito para addons de parceiros)
 const SOC = [["discord","Discord"],["youtube","YouTube"],["twitter","X / Twitter"],["instagram","Instagram"],["tiktok","TikTok"],["website","Website"]];
 const HOSTS = {discord: /(^|\.)(discord\.gg|discord\.com)$/, youtube: /(^|\.)(youtube\.com|youtu\.be)$/, twitter: /(^|\.)(twitter\.com|x\.com)$/, instagram: /(^|\.)instagram\.com$/, tiktok: /(^|\.)tiktok\.com$/, website: /./};
@@ -590,7 +591,7 @@ $("#q").oninput = () => { page = 1; go("home"); renderHome(); };
 function filtered() {
   const q = $("#q").value.trim().toLowerCase(), t = $("#fType").value, o = $("#fOrg").value, s = $("#fSort").value, tg = $("#fTag").value;
   return live.filter(i => (t === "todos" || i.type === t) && (tg === "todas" || (i.tags || []).includes(tg)) && (o === "todos" || (o === "studio") === !!i.studio) && (i.name + " " + who(i) + " " + (i.tags || []).join(" ")).toLowerCase().includes(q))
-    .sort((x, y) => s === "az" ? x.name.localeCompare(y.name) : s === "likes" ? (y.likes || 0) - (x.likes || 0) : s === "dl" ? (y.downloads || 0) - (x.downloads || 0) : (y.created || 0) - (x.created || 0));
+    .sort((x, y) => s === "az" ? x.name.localeCompare(y.name) : s === "likes" ? (y.likes || 0) - (x.likes || 0) : s === "dl" ? (y.downloads || 0) - (x.downloads || 0) : when(y) - when(x));
 }
 const card = i => `
     <article class="card" tabindex="0" data-v="${esc(i.id)}" style="border-bottom-color:${hex(i.accent)}">
@@ -603,7 +604,7 @@ function renderHome() {
   const a = filtered(), pages = Math.max(1, Math.ceil(a.length / PER)); page = Math.min(page, pages);
   const from = (page - 1) * PER, show = a.slice(from, from + PER);
   $("#count").textContent = a.length ? tr("Showing {0}-{1} of {2} results", from + 1, from + show.length, a.length) : tr("No results");
-  const ft = live.filter(x => x.featured).sort((x, y) => (y.created || 0) - (x.created || 0)).slice(0, 6);
+  const ft = live.filter(x => x.featured).sort((x, y) => when(y) - when(x)).slice(0, 6);
   $("#featBox").hidden = !ft.length; $("#feat").innerHTML = ft.map(card).join("");
   $("#grid").innerHTML = show.length ? show.map(card).join("") : `<div class="empty">${tr("No addons here yet. Check back soon!")}</div>`;
   $("#pg").innerHTML = pages > 1 ? `<button class="btn ghost sm" data-p="-1" ${page < 2 ? "disabled" : ""}>${tr("Previous")}</button><span>${tr("Page {0} of {1}", page, pages)}</span><button class="btn ghost sm" data-p="1" ${page >= pages ? "disabled" : ""}>${tr("Next")}</button>` : "";
@@ -694,7 +695,7 @@ async function showFavs() {
   $("#fGrid").innerHTML = fl.length ? fl.map(card).join("") : `<div class="empty">${tr("No favorites yet. Tap the star on an addon.")}</div>`;
   const names = await Promise.all(prefs.follows.map(async u => live.find(x => x.authorUid === u && !x.credit)?.authorName || (await B.profile(u).catch(() => null))?.name || tr("Creator")));
   $("#fFol").innerHTML = prefs.follows.length ? prefs.follows.map((u, k) => `<a class="btn ghost sm" href="#u=${esc(u)}">${esc(names[k])}</a>`).join("") : `<div class="empty">${tr("You are not following anyone yet.")}</div>`;
-  const nw = live.filter(x => prefs.follows.includes(x.authorUid) && !x.credit).sort((x, y) => (y.created || 0) - (x.created || 0)).slice(0, 8);
+  const nw = live.filter(x => prefs.follows.includes(x.authorUid) && !x.credit).sort((x, y) => when(y) - when(x)).slice(0, 8);
   $("#fNew").innerHTML = nw.length ? nw.map(card).join("") : `<div class="empty">${tr("Nothing new yet.")}</div>`;
 }
 function route() {
@@ -895,7 +896,7 @@ function renderDash() {
   $("#dWho").textContent = tr("Hello, {0}", nameOf(user)) + (adm ? tr(". As admin, you can see and approve all addons.") : "");
   $("#stats").innerHTML = [[tr("Total"), c("todos")], [ST.live, c("live")], [ST.pending, c("pending")], [ST.denied, c("denied")]].map(([l, v]) => `<div class="stat"><span>${l}</span><b>${v}</b></div>`).join("");
   $("#dTabs").innerHTML = [["todos", tr("All")], ["live", ST.live], ["pending", ST.pending], ["denied", ST.denied]].map(([k, l]) => `<button class="tab ${dtab === k ? "on" : ""}" data-dt="${k}">${l} (${c(k)})</button>`).join("");
-  const a = base.filter(x => dtab === "todos" || x.status === dtab).sort((x, y) => (y.created || 0) - (x.created || 0));
+  const a = base.filter(x => dtab === "todos" || x.status === dtab).sort((x, y) => when(y) - when(x));
   $("#dList").innerHTML = a.length ? a.map(i => `
     <div class="item">${safe(i.image) ? `<img src="${esc(safe(i.image))}" alt="">` : `<div class="ph"></div>`}
       <div class="info"><b>${esc(i.name)}</b><span class="s ${esc(i.status)}">${ST[i.status] || ""}</span><br><small>${esc(who(i))}${i.rm ? " · " + tr("requested removal") : ""}${i.path ? " · " + esc(i.path) : ""}</small></div>
@@ -943,7 +944,7 @@ $("#dList").onclick = async e => {
       else { if (adm && i.path) await unpublish(i.path); if (i.file?.chunks > 0) await B.dropChunks(id).catch(() => {}); await B.remove(id); }
     } else if (a === "feat") { await B.status(id, "live", {featured: !i.featured});
     } else if (a === "ok") {
-      const x = await publish(i); await B.status(id, "live", {path: x.path, rm: false, denyReason: "", ...(x.path ? {filePath: x.filePath, ...(x.file ? {file: x.file} : {})} : {})});
+      const x = await publish(i); await B.status(id, "live", {path: x.path, rm: false, denyReason: "", pub: Date.now(), ...(x.path ? {filePath: x.filePath, ...(x.file ? {file: x.file} : {})} : {})});
       if (i.file?.chunks > 0 && x.path) await B.dropChunks(id).catch(() => {});
       if (x.path) alert(tr("Page created at {0}. GitHub takes about 1 minute to put it online.", x.path));
     } else {
