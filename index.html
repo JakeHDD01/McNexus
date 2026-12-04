@@ -4,6 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>McNexus Studio – Minecraft addons</title>
+<meta name="description" content="Official site of McNexus Studio (also known as Nexus Studio): free Minecraft Bedrock and PE addons and addonpacks from our studio and partners.">
+<link rel="canonical" href="https://jakehdd01.github.io/McNexus/">
+<meta property="og:site_name" content="McNexus Studio"><meta property="og:url" content="https://jakehdd01.github.io/McNexus/">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"McNexus Studio","alternateName":["Nexus Studio","McNexus Studio Site","Nexus Studio Site"],"url":"https://jakehdd01.github.io/McNexus/"}</script>
+<!-- Google Search Console: cole aqui a meta tag de verificação, ex.: <meta name="google-site-verification" content="SEU_CODIGO"> -->
 <meta property="og:type" content="website"><meta property="og:title" content="McNexus Studio – Minecraft addons"><meta property="og:description" content="Minecraft Bedrock and PE addons and addonpacks from McNexus Studio and partners."><meta name="theme-color" content="#8f2cff">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700;800&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
@@ -173,7 +178,7 @@ dialog textarea{width:100%;background:var(--card);border:1px solid var(--line);b
 
 <section id="home">
   <div class="hero">
-    <h1 id="heroTitle" data-d></h1>
+    <h1 id="heroTitle" data-d>McNexus Studio: addons for your world</h1>
     <p>Minecraft Bedrock and PE addons and addonpacks from our studio and partners. Want to publish yours? Create a creator account.</p>
     <button class="btn" id="pubBtn">Publish my addon</button>
   </div>
@@ -846,6 +851,14 @@ async function gh(method, path, body) {
   if (!r.ok) throw new Error("gh" + r.status);
   return r.json();
 }
+async function syncSitemap() {  // mantém o sitemap.xml com a página inicial e todas as páginas de addons no ar
+  const site = siteUrl(); if (demo || !site) return;
+  const lv = (await B.list()).filter(x => okPath(x.path)).sort((x, y) => when(y) - when(x));
+  const url = (u, d) => `<url><loc>${esc(u)}</loc>${d ? `<lastmod>${new Date(d).toISOString().slice(0, 10)}</lastmod>` : ""}</url>`;
+  const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${[url(site, lv[0] ? when(lv[0]) : 0), ...lv.map(x => url(site + x.path.replace(/index\.html$/, ""), when(x)))].join("\n")}\n</urlset>\n`;
+  const old = await gh("GET", "sitemap.xml");
+  await gh("PUT", "sitemap.xml", {message: "Update sitemap", content: btoa(unescape(encodeURIComponent(xml))), sha: old?.sha});
+}
 const dirOf = p => p.replace(/\/index\.html$|\.html$/, "");
 async function publish(i) {  // cria addons/criador/nome/ com index.html, capa, imagens e arquivo juntos
   if (demo) return {path: ""};
@@ -925,7 +938,7 @@ $("#repubBtn").onclick = async () => {
     m.textContent = tr("Updating {0}/{1}...", k + 1, lv.length);
     try { const x = await publish(lv[k]); await B.status(lv[k].id, "live", {path: x.path, filePath: x.filePath, ...(x.file ? {file: x.file} : {})}); } catch (e) { bad.push(lv[k].name); }
   }
-  m.textContent = bad.length ? tr("Could not update: {0}", bad.join(", ")) : tr("Done. {0} updated.", lv.length); await openDash();
+  m.textContent = bad.length ? tr("Could not update: {0}", bad.join(", ")) : tr("Done. {0} updated.", lv.length); await syncSitemap().catch(() => {}); await openDash();
 };
 $("#dAlert").onclick = () => { dtab = "denied"; renderDash(); };
 $("#dScope").onclick = e => { const k = e.target.dataset.sc; if (k) { dscope = k; dtab = k === "others" ? "pending" : "todos"; renderDash(); } };
@@ -951,6 +964,7 @@ $("#dList").onclick = async e => {
       const why = prompt(tr("Why is it denied? (the creator will see this)")); if (why === null) return;
       if (i.path) await unpublish(i.path); await B.status(id, "denied", {path: "", filePath: "", denyReason: why.trim().slice(0, 300)});
     }
+    if (a === "ok" || a === "no" || a === "del") await syncSitemap().catch(() => {});
     await openDash(); refresh();
   } catch (x) { alert(tr(x.message === "nodl" ? "This addon has no download link or file. Edit it first." : x.message === "nogh" ? "Before approving, set up GitHub in Settings." : (x.message || "").startsWith("gh") ? "Could not reach GitHub. Check the repository, branch and token in Settings." : "You do not have permission for this action.")); }
 };
