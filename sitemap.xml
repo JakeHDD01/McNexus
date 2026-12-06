@@ -1,7 +1,22 @@
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
-<url>
-<loc>https://jakehdd01.github.io/McNexus/</loc>
-<lastmod>2026-12-04T19:51:18+00:00</lastmod>
-<priority>1.0000</priority>
-</url>
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+<url><loc>https://jakehdd01.github.io/McNexus/</loc><lastmod>2026-12-06</lastmod></url>
+<url><loc>https://jakehdd01.github.io/McNexus/addons/jakef0xx7/advanced-engineering/</loc><lastmod>2026-12-06</lastmod></url>
+<url><loc>https://jakehdd01.github.io/McNexus/addons/jakef0xx7/elevadorid/</loc><lastmod>2026-12-04</lastmod></url>
+<url><loc>https://jakehdd01.github.io/McNexus/addons/davigames60/ilha-encantada-modpack/</loc><lastmod>2026-12-04</lastmod></url>
+<url><loc>https://jakehdd01.github.io/McNexus/addons/alexzmc/fc-elemental-ores/</loc><lastmod>2026-12-03</lastmod></url>
+<url><loc>https://jakehdd01.github.io/McNexus/addons/cyborg3699/bei-unofficial-port-of-java-mod-jei/</loc><lastmod>2026-12-02</lastmod></url>
+<url><loc>https://jakehdd01.github.io/McNexus/addons/daniel/nuclear-energy/</loc><lastmod>2026-12-02</lastmod></url>
+<url><loc>https://jakehdd01.github.io/McNexus/addons/vortex-br/deepmoblearning/</loc><lastmod>2026-11-29</lastmod></url>
+<url><loc>https://jakehdd01.github.io/McNexus/addons/jakef0xx7/iron-furnaces/</loc><lastmod>2026-11-29</lastmod></url>
+<url><loc>https://jakehdd01.github.io/McNexus/addons/jakef0xx7/vein-miner/</loc><lastmod>2026-11-28</lastmod></url>
+<url><loc>https://jakehdd01.github.io/McNexus/addons/jakef0xx7/storage-drawers/</loc><lastmod>2026-11-28</lastmod></url>
+<url><loc>https://jakehdd01.github.io/McNexus/addons/davigames60/basic-machines/</loc><lastmod>2026-11-26</lastmod></url>
+<url><loc>https://jakehdd01.github.io/McNexus/addons/davigames60/ex-nihilo-expansion/</loc><lastmod>2026-11-26</lastmod></url>
+<url><loc>https://jakehdd01.github.io/McNexus/addons/jakef0xx/mystical-agriculture/</loc><lastmod>2026-11-24</lastmod></url>
+<url><loc>https://jakehdd01.github.io/McNexus/addons/jakef0xx/mining-gadgets/</loc><lastmod>2026-11-22</lastmod></url>
+<url><loc>https://jakehdd01.github.io/McNexus/addons/jakef0xx/advanced-solar-panels/</loc><lastmod>2026-11-22</lastmod></url>
+<url><loc>https://jakehdd01.github.io/McNexus/addons/jakef0xx/endless-avaritia/</loc><lastmod>2026-11-22</lastmod></url>
+<url><loc>https://jakehdd01.github.io/McNexus/addons/jakef0xx/caged-mobs/</loc><lastmod>2026-11-21</lastmod></url>
+<url><loc>https://jakehdd01.github.io/McNexus/addons/jakef0xx/pipez-bedrock/</loc><lastmod>2026-11-21</lastmod></url>
 </urlset>
